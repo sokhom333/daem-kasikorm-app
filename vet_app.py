@@ -1,16 +1,19 @@
-import streamlit as st
+import datetime
+import io
+import sqlite3
 from google import genai
 from google.genai import types
 from PIL import Image
-import io
-import sqlite3
-import datetime
+import streamlit as st
 
 # ==========================================
 # ១. ការកំណត់ Database រក្សាទុកប្រវត្តិ
 # ==========================================
+DB_PATH = "vet_clinic.db"
+
+
 def init_db():
-    conn = sqlite3.connect("vet_clinic.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("""
         CREATE TABLE IF NOT EXISTS medical_history (
@@ -34,8 +37,8 @@ def init_db():
     conn.close()
 
 
-def save_history(type_name, symptoms, diagnosis, category):
-    conn = sqlite3.connect("vet_clinic.db")
+def save_history(type_name: str, symptoms: str, diagnosis: str, category: str):
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     if category == "animal":
@@ -54,10 +57,11 @@ def save_history(type_name, symptoms, diagnosis, category):
 
 init_db()
 
+
 # ==========================================
 # ២. ការគ្រប់គ្រងទំហំរូបភាព (Image Optimization)
 # ==========================================
-def compress_image(uploaded_file):
+def compress_image(uploaded_file) -> Image.Image:
     img = Image.open(uploaded_file)
     if img.mode != "RGB":
         img = img.convert("RGB")
@@ -72,14 +76,19 @@ def compress_image(uploaded_file):
 # ==========================================
 # ៣. ការរៀបចំទំព័រ UI ឱ្យមានស្តង់ដារ (UI/UX)
 # ==========================================
-st.set_page_config(page_title="ប្រព័ន្ធវិភាគ ដើមកសិកម្ម AI", page_icon="🌱", layout="centered")
+st.set_page_config(
+    page_title="ប្រព័ន្ធវិភាគ ដើមកសិកម្ម AI",
+    page_icon="🌱",
+    layout="centered",
+)
 
 if "last_result" not in st.session_state:
     st.session_state["last_result"] = ""
 if "last_meta" not in st.session_state:
     st.session_state["last_meta"] = {}
 
-st.markdown("""
+st.markdown(
+    """
     <style>
         .main { background-color: #f9fbfd; }
         .stButton>button {
@@ -98,7 +107,9 @@ st.markdown("""
         }
         h1, h2, h3 { color: #1e3a5f; }
     </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 st.title("🌱 ប្រព័ន្ធវិភាគ ដើមកសិកម្ម AI")
 st.markdown(
@@ -112,31 +123,44 @@ try:
 except Exception:
     api_key = None
 
+
 # ==========================================
 # ៤. របារចំហៀង (Sidebar)
 # ==========================================
 with st.sidebar:
-    st.image("https://cdn-icons-png.flaticon.com/512/1892/1892751.png", width=100)
+    st.image(
+        "https://cdn-icons-png.flaticon.com/512/1892/1892751.png", width=100
+    )
     st.header("⚙ ការកំណត់ប្រព័ន្ធ")
     if not api_key:
-        api_key = st.text_input("បញ្ចូល Google Gemini API Key៖", type="password")
-        st.caption("សូមកំណត់ GEMINI_API_KEY នៅក្នុង Streamlit Secrets ដើម្បីលាក់ប្រអប់នេះ។")
+        api_key = st.text_input(
+            "បញ្ចូល Google Gemini API Key៖", type="password"
+        )
+        st.caption(
+            "សូមកំណត់ GEMINI_API_KEY នៅក្នុង Streamlit Secrets ដើម្បីលាក់ប្រអប់នេះ។"
+        )
     else:
         st.success("✅ ប្រព័ន្ធបានភ្ជាប់ API រួចរាល់")
 
     st.divider()
     st.header("📂 ជ្រើសរើសផ្នែកវិភាគ")
-    app_mode = st.radio("សូមជ្រើសរើសជំនាញ៖", ["🩺 ផ្នែកពេទ្យសត្វ", "🌿 ផ្នែកដំណាំកសិកម្ម"])
+    app_mode = st.radio(
+        "សូមជ្រើសរើសជំនាញ៖", ["🩺 ផ្នែកពេទ្យសត្វ", "🌿 ផ្នែកដំណាំកសិកម្ម"]
+    )
 
     st.divider()
     st.markdown("### 📊 ប្រវត្តិវិភាគថ្មីៗ")
     try:
-        conn = sqlite3.connect("vet_clinic.db")
+        conn = sqlite3.connect(DB_PATH)
         c = conn.cursor()
         if app_mode == "🩺 ផ្នែកពេទ្យសត្វ":
-            c.execute("SELECT date, animal_type FROM medical_history ORDER BY id DESC LIMIT 5")
+            c.execute(
+                "SELECT date, animal_type FROM medical_history ORDER BY id DESC LIMIT 5"
+            )
         else:
-            c.execute("SELECT date, plant_type FROM plant_history ORDER BY id DESC LIMIT 5")
+            c.execute(
+                "SELECT date, plant_type FROM plant_history ORDER BY id DESC LIMIT 5"
+            )
 
         history = c.fetchall()
         if history:
@@ -147,6 +171,7 @@ with st.sidebar:
         conn.close()
     except Exception:
         st.caption("មិនទាន់មានប្រវត្តិទេ")
+
 
 # ==========================================
 # ៥. មូលដ្ឋានចំណេះដឹងជំងឺតាមប្រភេទសត្វ និងបញ្ជីថ្នាំក្នុងហាង
@@ -166,65 +191,65 @@ SHOP_DRUG_CATALOG = """
 
 SPECIES_DISEASE_KB = {
     "ទា": """
-ឯកសារយោងជំងឺសំខាន់ៗលើសត្វទានៅកម្ពុជា (ត្រូវផ្ទៀងផ្ទាត់មុនសន្និដ្ឋាន ហាមច្រឡំជាមួយជំងឺមាន់)៖
-- [វីរុស] ជំងឺប៉េស្តទា (Duck Plague / Duck Virus Enteritis): ហើមក្បាល ហើមមុខ ហូរទឹកភ្នែក រាកលាមកបៃតងលាយទឹក ទន់ជើង ងាប់លឿនច្រើនក្បាល។ វះពិនិត្យ៖ ចំណុចឈាមក្រហម ឬស្រទាប់ដំបៅពណ៌លឿងលើបំពង់អាហារ និងរន្ធគូទ ថ្លើមមានចំណុចឈាម។
+ឯកសារយោងជំងឺសំខាន់ៗលើសត្វទានៅកម្ពុជា (ត្រូវវិភាគតែលើសត្វទា ហាមយកជំងឺមាន់មកបង្ខំលើទា)៖
+- [វីរុស] ប៉េស្តទា (Duck Plague / Duck Virus Enteritis): ហើមក្បាល ហើមមុខ ហូរទឹកភ្នែក រាកលាមកបៃតងលាយទឹក ទន់ជើង ងាប់លឿនច្រើនក្បាល។ វះពិនិត្យ៖ ចំណុចឈាម/ដំបៅលើបំពង់អាហារ និងរន្ធគូទ ថ្លើមមានចំណុចឈាម។
 - [វីរុស] ផ្ដាសាយបក្សី (Avian Influenza - H5N1): ងាប់ភ្លាមៗច្រើនក្បាល ងក់ក ភ្នែកឡើងពពក ហើមក្បាល ជាំជើង។
-- [វីរុស] ជំងឺរលាកថ្លើមទា (Duck Viral Hepatitis): កើតលើកូនទាអាយុក្រោម ៣ សប្តាហ៍ ងាប់លឿនក្នុងឥរិយាបថងើយក្បាលទៅក្រោយ (Opisthotonos)។ វះពិនិត្យ៖ ថ្លើមហើមធំមានចំណុចឈាម។
-- [បាក់តេរី] ជំងឺរលាកស្រោមបេះដូង-ថ្លើមទា (Riemerella anatipestifer): ហើមមុខ/រន្ធច្រមុះ ហៀរសំបោរ ងក់ក ញ័រក្បាល ដើរដួល រាកបៃតង។ វះពិនិត្យ៖ មានស្រទាប់ស/លឿងក្រាស់ (Fibrinous) គ្របលើបេះដូង ថ្លើម និងថង់ខ្យល់។
-- [បាក់តេរី] ជំងឺសាទឹកទា (Fowl Cholera / Pasteurella multocida): ងាប់លឿន សំកុក រាកលឿង/បៃតង ហើមសន្លាក់ជើង។ វះពិនិត្យ៖ ថ្លើមមានចំណុចសតូចៗដូចក្បាលម្ជុល បេះដូងមានចំណុចឈាម។
-- [បាក់តេរី] E. coli (Colibacillosis) និង Salmonellosis: រាកស រលាកផ្ចិតកូនទា រលាកថង់ខ្យល់។
+- [វីរុស] រលាកថ្លើមទា (Duck Viral Hepatitis): កើតលើកូនទាអាយុក្រោម ៣ សប្តាហ៍ ងាប់លឿន ងើយក្បាលទៅក្រោយ (Opisthotonos)។ វះពិនិត្យ៖ ថ្លើមហើមធំមានចំណុចឈាម។
+- [បាក់តេរី] រលាកស្រោមបេះដូង-ថ្លើមទា (Riemerella anatipestifer): ហើមមុខ/ច្រមុះ ហៀរសំបោរ ងក់ក ញ័រក្បាល ដើរដួល រាកបៃតង។ វះពិនិត្យ៖ ស្រទាប់ស/លឿងក្រាស់ (Fibrinous) លើបេះដូង ថ្លើម និងថង់ខ្យល់។
+- [បាក់តេរី] សាទឹកទា (Fowl Cholera / Pasteurella multocida): ងាប់លឿន សំកុក រាកលឿង/បៃតង ហើមសន្លាក់ជើង។ វះពិនិត្យ៖ ថ្លើមមានចំណុចសតូចៗដូចក្បាលម្ជុល បេះដូងមានចំណុចឈាម។
+- [បាក់តេរី] E. coli / Salmonellosis: រាកស រលាកផ្ចិតកូនទា រលាកថង់ខ្យល់។
 - [ផ្សិត] Aspergillosis (ផ្សិតសួត): ដង្ហក់ហត់មាត់ចំហ គ្មានសំឡេងសំបោរ វះឃើញដុំពកលឿង/សក្នុងសួត។
 """,
     "មាន់": """
-ឯកសារយោងជំងឺសំខាន់ៗលើសត្វមាន់នៅកម្ពុជា៖
-- [វីរុស] ជំងឺដង្កោ / ញ័រក្បាល (Newcastle Disease): រាកបៃតង ដង្ហក់ហត់ ងក់ក ទន់ជើង ងាប់ខ្ពស់។ វះពិនិត្យ៖ ឈាមលើក្រពះក្រពេញ (Proventriculus) និងពោះវៀន។
+ឯកសារយោងជំងឺសំខាន់ៗលើសត្វមាន់នៅកម្ពុជា (ត្រូវវិភាគតែលើសត្វមាន់)៖
+- [វីរុស] ជំងឺដង្កោ / ញ័រក្បាល (Newcastle Disease): រាកបៃតង ដង្ហក់ហត់ ងក់ក ទន់ជើង ងាប់ខ្ពស់។ វះពិនិត្យ៖ ចំណុចឈាមលើក្រពះក្រពេញ (Proventriculus) និងពោះវៀន។
 - [វីរុស] ជំងឺហ្គាំបូរ៉ូ (IBD / Gumboro): កូនមាន់អាយុ ៣–៦ សប្តាហ៍ រាកទឹកស សំកុក ជ្រុះស្លាប។ វះពិនិត្យ៖ សាច់ដុំភ្លៅមានស្នាមឈាម ថង់បួសា (Bursa) ហើមមានទឹកឬឈាម។
 - [វីរុស] ផ្ដាសាយបក្សី (Avian Influenza): ជាំសិរ ហើមមុខ ជាំស្បែកជើង ងាប់គំហុក។
-- [វីរុស] ជំងឺរលាកទងសួត (IB) / ជំងឺអុតមាន់ (Fowl Pox): កន្ទួលក្រមរលើមុខ/សិរ ឬបន្ទះលឿងក្នុងមាត់។
-- [បាក់តេរី] ជំងឺហើមមុខមាន់ (Infectious Coryza - Avibacterium paragallinarum): ហើមមុខ ហើមភ្នែក ហៀរសំបោរខាប់មានក្លិនស្អុយខ្លាំង។
-- [បាក់តេរី] ជំងឺផ្លូវដង្ហើមរ៉ាំរ៉ៃ (CRD / Mycoplasma gallisepticum): ក្អក ហៀរសំបោរ ដកដង្ហើមឮសូរក្រោកៗ ភ្នែកមានពពុះ។
-- [បាក់តេរី] ជំងឺសាទឹក (Fowl Cholera): ងាប់ភ្លាមៗ សិរឡើងស្វាយ រាកលឿង/បៃតង ថ្លើមមានចំណុចស។
-- [ប៉ារ៉ាស៊ីត] ជំងឺរាកឈាម (Coccidiosis): រាកលាមកលាយឈាមស្រស់ ឬពណ៌ត្នោត ស្លេកសិរ។ វះពិនិត្យ៖ ពោះវៀនតាន់ (Ceca) ហើមពេញដោយឈាម។
+- [វីរុស] ជំងឺរលាកទងសួត (IB) / អុតមាន់ (Fowl Pox): កន្ទួលក្រមរលើមុខ/សិរ ឬបន្ទះលឿងក្នុងមាត់។
+- [បាក់តេរី] ហើមមុខមាន់ (Infectious Coryza - Avibacterium paragallinarum): ហើមមុខ ហើមភ្នែក ហៀរសំបោរខាប់មានក្លិនស្អុយខ្លាំង។
+- [បាក់តេរី] ផ្លូវដង្ហើមរ៉ាំរ៉ៃ (CRD / Mycoplasma gallisepticum): ក្អក ហៀរសំបោរ ដកដង្ហើមឮសូរក្រោកៗ ភ្នែកមានពពុះ។
+- [បាក់តេរី] សាទឹកមាន់ (Fowl Cholera / Pasteurella multocida): ងាប់លឿន សិរឡើងស្វាយ លាមកមានក្លិនស្អុយ/រាកលឿងឬបៃតង ថ្លើមមានចំណុចស។
+- [ប៉ារ៉ាស៊ីត] រាកឈាម (Coccidiosis): រាកលាមកលាយឈាមស្រស់ ឬពណ៌ត្នោត ស្លេកសិរ។ វះពិនិត្យ៖ ពោះវៀនតាន់ (Ceca) ហើមពេញដោយឈាម។
 """,
     "ជ្រូក": """
 ឯកសារយោងជំងឺសំខាន់ៗលើសត្វជ្រូកនៅកម្ពុជា៖
-- [វីរុស] ប៉េស្តជ្រូកអាហ្វ្រិក (ASF): ក្ដៅខ្លាំង (>41°C) អត់ស៊ី ស្បែកក្រហមជាំតាមត្រចៀក/ពោះ/ជើង ក្អួត រាកឈាម ងាប់ជិត ១០០% (គ្មានវ៉ាក់សាំងទូទៅ និងគ្មានថ្នាំព្យាបាល ត្រូវកម្ទេច/ដាក់ដាច់ដោយឡែកភ្លាម)។
+- [វីរុស] ប៉េស្តជ្រូកអាហ្វ្រិក (ASF): ក្ដៅខ្លាំង (>41°C) អត់ស៊ី ស្បែកក្រហមជាំតាមត្រចៀក/ពោះ/ជើង ក្អួត រាកឈាម ងាប់ជិត ១០០% (គ្មានថ្នាំព្យាបាល ត្រូវញែក/គ្រប់គ្រងជីវសុវត្ថិភាពតឹងរ៉ឹង)។
 - [វីរុស] ប៉េស្តជ្រូកបុរាណ (CSF): ក្ដៅខ្លាំង អាចម៍ភ្នែក ដើរទ្រេត រាកលឿង ជាំស្បែក។ វះពិនិត្យ៖ តម្រងនោមមានចំណុចឈាមដូចស៊ុតទាព្រៃ។
-- [វីរុស] ជំងឺត្រចៀកខៀវ (PRRS): មេជ្រូករលូតកូនចុងខែ កូនជ្រូកហត់ដង្ហក់ ត្រចៀកឡើងពណ៌ខៀវស្វាយ។
+- [វីរុស] ត្រចៀកខៀវ (PRRS): មេជ្រូករលូតកូនចុងខែ កូនជ្រូកហត់ដង្ហក់ ត្រចៀកឡើងពណ៌ខៀវស្វាយ។
 - [វីរុស] អុតក្ដាម (FMD): ពងបែកលើច្រមុះ មាត់ និងក្រចកជើង ដើរខ្ញើច។
 - [វីរុស] PED / TGE: កូនជ្រូកបៅដោះក្អួត រាកទឹកលឿងខ្លាំង ខ្សោះទឹកងាប់លឿន។
 - [បាក់តេរី] សាទឹក (Pasteurellosis): ហើមបំពង់ក ដង្ហក់ហត់ ស្បែកក្រហមស្វាយ។
 - [បាក់តេរី] រលាកសួតធ្ងន់ធ្ងរ (APP - Actinobacillus pleuropneumoniae): ក្អកខ្លាំង ដង្ហក់ ហូរពពុះឈាមតាមច្រមុះ ងាប់លឿន។
 - [បាក់តេរី] Streptococcus suis: ងក់ក ប្រកាច់ ជើងធាក់ដូចជិះកង់ (រលាកស្រោមខួរ) ឬហើមសន្លាក់។
-- [បាក់តេរី] រាកសកូនជ្រូក (E. coli) / រាកឈាម (Lawsonia / Brachyspira) / ក្អកស្ងួតរ៉ាំរ៉ៃ (Mycoplasma hyopneumoniae)។
+- [បាក់តេរី] Edema Disease (ហើមភ្នែក/ហើមក្បាលកូនជ្រូកក្រោយផ្ដាច់ដោះ - E. coli toxin), រាកស (E. coli), រាកឈាម (Lawsonia / Brachyspira), ក្អកស្ងួត (Mycoplasma hyopneumoniae)។
 """,
     "គោ/ក្របី": """
 ឯកសារយោងជំងឺសំខាន់ៗលើគោ-ក្របីនៅកម្ពុជា (ត្រូវញែកឱ្យដាច់ពីគ្នា ហាមច្រឡំឈ្មោះ)៖
 - [បាក់តេរី] ជំងឺបូសខ្យល់ (Blackleg / Clostridium chauvoei): ហើមសាច់ដុំធំៗនៅភ្លៅ ស្មា ឬគូទ ស្ទាបទៅឮសំឡេងខ្យល់ «ក្រឹបៗ» (Crepitation) ក្រោមស្បែក សាច់ដុំខ្មៅក្រមៅមានក្លិនជូរផ្អូម ងាប់លឿនលើគោជំទង់ធាត់ល្អ (ព្យាបាលអាទិភាពដោយ Penicillin G / Pen-Strep ឬ Amoxicillin)។
 - [បាក់តេរី] ជំងឺសាទឹក / ហើមក (Hemorrhagic Septicemia / Pasteurella multocida): ក្ដៅខ្លាំង ហើមបំពង់ក និងទ្រូង (គ្មានខ្យល់ក្រឹបៗទេ មានតែទឹករងៃលឿងថ្លា) ហៀរទឹកមាត់ ដកដង្ហើមឮសូរខ្លាំង ងាប់លឿនក្នុង ២៤–៤៨ ម៉ោង។
 - [បាក់តេរី] ជំងឺអង់ត្រាក់ / ពិសធ្យូង (Anthrax / Bacillus anthracis): ងាប់ភ្លាមៗ ហូរឈាមខ្មៅមិនកកតាមរន្ធច្រមុះ មាត់ រន្ធគូទ (ហាមវះសាកសពដាច់ខាត)។
-- [វីរុស] ជំងឺអុតក្ដាម (FMD): ហៀរទឹកមាត់ជាពពុះ ពងបែកក្នុងមាត់ អណ្ដាត និងចន្លោះក្រចក ដើរខ្ញើច។
+- [វីរុស] អុតក្ដាម (FMD): ហៀរទឹកមាត់ជាពពុះ ពងបែកក្នុងមាត់ អណ្ដាត និងចន្លោះក្រចក ដើរខ្ញើច។
 - [វីរុស] ជំងឺដុំពកលើស្បែក (LSD - Lumpy Skin Disease): ក្ដៅខ្លួន ចេញដុំពករឹងពេញខ្លួន កូនកណ្ដុរហើម។
-- [វីរុស] ជំងឺគ្រុន ៣ ថ្ងៃ (BEF): ក្ដៅខ្លួនភ្លាមៗ រឹងជើង ដើរខ្ញើច ហៀរទឹកភ្នែក/សំបោរ ភាគច្រើនធូរក្នុង ៣–៥ ថ្ងៃ។
-- [បាក់តេរី] ជំងឺរលាកដោះ (Mastitis): ដោះហើមក្ដៅ ទឹកដោះមានកកឬឈាម។
+- [វីរុស] គ្រុន ៣ ថ្ងៃ (BEF): ក្ដៅខ្លួនភ្លាមៗ រឹងជើង ដើរខ្ញើច ហៀរទឹកភ្នែក/សំបោរ ភាគច្រើនធូរក្នុង ៣–៥ ថ្ងៃ។
+- [បាក់តេរី] រលាកដោះ (Mastitis): ដោះហើមក្ដៅ ទឹកដោះមានកកឬឈាម។
 - [ប៉ារ៉ាស៊ីតឈាម] Babesiosis / Anaplasmosis / Trypanosomiasis: ស្លេកស្លាំង លឿងភ្នែក នោមពណ៌ក្រហម/កាហ្វេ ស្គមរីងរៃ មានដង្កែឬរុយខាំ។
 - [រំលាយអាហារ] ហើមពោះ (Ruminal Bloat): ពោះខាងឆ្វេងប៉ោងធំខ្លាំង គោះឮសំឡេងរន្ទឺដូចស្គរ (Tympanic sound) ពិបាកដកដង្ហើម។
 """,
     "ត្រី/កង្កែប": """
 ឯកសារយោងជំងឺសំខាន់ៗលើត្រី-កង្កែបនៅកម្ពុជា៖
-- [បាក់តេរី] Aeromonas (ជំងឺដំបៅក្រហម / ជើងក្រហមលើកង្កែប): មានដំបៅឈាមលើខ្លួន ពោះហើមមានទឹក ជើងកង្កែបក្រហម។
+- [បាក់តេរី] Aeromonas (ដំបៅក្រហមលើត្រី / ជើងក្រហមលើកង្កែប): មានដំបៅឈាមលើខ្លួន ពោះហើមមានទឹក ជើងកង្កែបក្រហម ងាប់។
 - [បាក់តេរី] Streptococcus: ត្រី/កង្កែបភ្នែកលៀន ភ្នែកឡើងស ងក់ក ហែលវិលវង់។
-- [បាក់តេរី] Edwardsiella (ជំងឺចំណុចសក្នុងសរីរាង្គ): វះឃើញចំណុចសតូចៗលើថ្លើម តម្រងនោម និងផាល (ឧស្សាហ៍កើតលើត្រីប្រា/ត្រីពោ/ត្រីអណ្ដែង)។
-- [ប៉ារ៉ាស៊ីត/ផ្សិត] ផ្សិតទឹក (Saprolegnia - សំឡីសលើស្បែក), ដង្កូវស្បែក/ដង្កូវស្រកី (ត្រីត្រដុសខ្លួន ហើបមាត់ដកដង្ហើមលើទឹក)។
-- [បរិស្ថានទឹក] ពុលអាម៉ូញាក់ (NH3) ឬខ្វះអុកស៊ីសែន៖ ងាប់ព្រមគ្នាពេលទៀបភ្លឺ ឬក្រោយភ្លៀងធំ។
+- [បាក់តេរី] Edwardsiella (ចំណុចសក្នុងសរីរាង្គ): វះឃើញចំណុចសតូចៗលើថ្លើម តម្រងនោម និងផាល (ត្រីប្រា ត្រីពោ ត្រីអណ្ដែង)។
+- [ប៉ារ៉ាស៊ីត/ផ្សិត] ផ្សិតទឹក (Saprolegnia - សំឡីសលើស្បែក), ដង្កូវស្បែក/ស្រកី (ត្រីត្រដុសខ្លួន ហើបមាត់លើទឹក)។
+- [បរិស្ថានទឹក] ពុលអាម៉ូញាក់ (NH3) ឬខ្វះអុកស៊ីសែន (DO ទាប)៖ ងាប់ព្រមគ្នាពេលទៀបភ្លឺ ឬក្រោយភ្លៀងធំ។
 """,
     "ឆ្កែ/ឆ្មា": """
 ឯកសារយោងជំងឺសំខាន់ៗលើឆ្កែ-ឆ្មានៅកម្ពុជា៖
 - [វីរុស] Parvovirus (ឆ្កែ) / Panleukopenia (ឆ្មា): ក្អួតខ្លាំង រាកឈាមធុំក្លិនឆ្អាបខ្លាំង ខ្សោះទឹកធ្ងន់ធ្ងរ (ត្រូវព្យួរសេរ៉ូមជាបន្ទាន់)។
 - [វីរុស] Canine Distemper (ការ៉េឆ្កែ): ក្ដៅខ្លួន ហៀរសំបោរ អាចម៍ភ្នែកខាប់ ក្អក ជើងក្រិន ឈានដល់កន្ត្រាក់ប្រព័ន្ធប្រសាទ។
-- [ប៉ារ៉ាស៊ីតឈាម] Ehrlichiosis / Babesiosis (ឆ្លងតាមចៃឆ្កែ): ក្ដៅខ្លួន ស្លេកអញ្ចាញធ្មេញ ហូរឈាមច្រមុះ នោមពណ៌ចាស់។
+- [ប៉ារ៉ាស៊ីតឈាម] Ehrlichiosis / Babesiosis: ក្ដៅខ្លួន ស្លេកអញ្ចាញធ្មេញ ហូរឈាមច្រមុះ នោមពណ៌ចាស់។
 - [សើស្បែក] រមាស់/ស្រែង (Demodex / Sarcoptes / Ringworm): ជ្រុះរោម ស្បែកក្រហមរមាស់ មានអង្គែ។
-"""
+""",
 }
 
 
@@ -235,13 +260,27 @@ def detect_species_group(animal_text: str) -> str:
         return "ទា"
     if any(k in t for k in ["មាន់", "chicken"]):
         return "មាន់"
-    if any(k in t for k in ["ជ្រូក", "pig", "swine", "hog"]):
+    if any(k in t for k in ["ជ្រូក", "pig", "swine", "hog", "piglet"]):
         return "ជ្រូក"
-    if any(k in t for k in ["គោ", "ក្របី", "cattle", "cow", "buffalo"]):
+    if any(k in t for k in ["គោ", "ក្របី", "cattle", "cow", "buffalo", "calf"]):
         return "គោ/ក្របី"
-    if any(k in t for k in ["ត្រី", "កង្កែប", "អន្ទង់", "បង្កង", "ក្តាម", "fish", "frog", "eel", "shrimp"]):
+    if any(
+        k in t
+        for k in [
+            "ត្រី",
+            "កង្កែប",
+            "អន្ទង់",
+            "បង្កង",
+            "ក្តាម",
+            "fish",
+            "frog",
+            "eel",
+            "shrimp",
+            "crab",
+        ]
+    ):
         return "ត្រី/កង្កែប"
-    if any(k in t for k in ["ឆ្កែ", "សុនខ", "ឆ្មា", "dog", "cat"]):
+    if any(k in t for k in ["ឆ្កែ", "សុនខ", "ឆ្មា", "dog", "cat", "puppy", "kitten"]):
         return "ឆ្កែ/ឆ្មា"
     return "សត្វផ្សេងៗ"
 
@@ -249,23 +288,34 @@ def detect_species_group(animal_text: str) -> str:
 def get_species_knowledge(species_group: str) -> str:
     return SPECIES_DISEASE_KB.get(
         species_group,
-        "សូមវិភាគដោយបែងចែកច្បាស់លាស់រវាង វីរុស បាក់តេរី ប៉ារ៉ាស៊ីត ផ្សិត និងកង្វះសារធាតុចិញ្ចឹម ឱ្យត្រឹមត្រូវតាមប្រភេទសត្វដែលអ្នកប្រើបានវាយបញ្ចូល។"
+        "សូមវិភាគដោយបែងចែកច្បាស់លាស់រវាង វីរុស បាក់តេរី ប៉ារ៉ាស៊ីត ផ្សិត និងកង្វះសារធាតុចិញ្ចឹម ឱ្យត្រឹមត្រូវតាមប្រភេទសត្វដែលអ្នកប្រើបានវាយបញ្ចូល។",
     )
 
 
-def build_vet_guardrails(species_group: str, target_type: str, extra_info: str, vaccine: str, mortality: str) -> str:
+def build_vet_guardrails(
+    species_group: str,
+    target_type: str,
+    extra_info: str,
+    vaccine: str,
+    mortality: str,
+) -> str:
     """បង្កើតច្បាប់សុវត្ថិភាពស្វ័យប្រវត្តិតាមស្ថានភាពសត្វ"""
     rules = []
     target_lower = (target_type or "").lower()
     extra_lower = (extra_info or "").lower()
     mort_lower = (mortality or "").lower()
 
-    if any(k in extra_lower for k in ["ផើម", "មានផ្ទៃពោះ", "កូនក្នុងពោះ", "pregnant"]):
+    if any(
+        k in extra_lower
+        for k in ["ផើម", "មានផ្ទៃពោះ", "កូនក្នុងពោះ", "pregnant"]
+    ):
         rules.append(
             "សត្វកំពុងផើម៖ ហាមប្រើ Dexamethasone ដាច់ខាត (បណ្តាលឱ្យរលូតកូន) និងជៀសវាងថ្នាំដែលប៉ះពាល់គភ៌ (ឧ. ប្រុងប្រយ័ត្ន Albendazole/Florfenicol ដំណាក់កាលដំបូង)។"
         )
 
-    if vaccine == "មិនទាន់ចាក់វ៉ាក់សាំង" or any(k in mort_lower for k in ["ងាប់", "ស្លាប់", "លឿន", "ច្រើន"]):
+    if vaccine == "មិនទាន់ចាក់វ៉ាក់សាំង" or any(
+        k in mort_lower for k in ["ងាប់", "ស្លាប់", "លឿន", "ច្រើន"]
+    ):
         rules.append(
             "ហានិភ័យជំងឺឆ្លងរាលដាល/វីរុស៖ ត្រូវវាយតម្លៃលទ្ធភាពជំងឺវីរុសធ្ងន់ធ្ងរ (ដូចជា ប៉េស្ត ផ្ដាសាយបក្សី ដង្កោ ASF) ជាអាទិភាព ហើយបញ្ជាក់ច្បាស់ថាថ្នាំផ្សះមិនសម្លាប់វីរុសទេ (ប្រើត្រឹមទប់បាក់តេរីជ្រៀតជ្រែក)។"
         )
@@ -274,7 +324,9 @@ def build_vet_guardrails(species_group: str, target_type: str, extra_info: str, 
         rules.append(
             "សត្វទឹក (ត្រី/កង្កែប/អន្ទង់)៖ ហាមណែនាំវិធីចាក់សឺរ៉ាំង! ត្រូវណែនាំវិធីលាយថ្នាំជាមួយចំណី (គិតជា g/kg ចំណី ឬ g/100kg ត្រី) រួមជាមួយវិធីសម្លាប់មេរោគ និងកែគុណភាពទឹក (កំបោរ អំបិល អ៊ីយ៉ូដ ឬ BKC)។"
         )
-    elif species_group in ["មាន់", "ទា"] or any(k in target_lower for k in ["ក្ងាន", "ក្រួច", "ព្រាប", "បក្សី"]):
+    elif species_group in ["មាន់", "ទា"] or any(
+        k in target_lower for k in ["ក្ងាន", "ក្រួច", "ព្រាប", "បក្សី"]
+    ):
         rules.append(
             "សត្វបក្សី៖ ត្រូវបញ្ជាក់ទាំងវិធីលាយទឹកផឹក/លាយចំណីសម្រាប់ព្យាបាលទាំងហ្វូង (គិតជា g ឬ ml ក្នុងទឹក ១ លីត្រ) និងវិធីចាក់សម្រាប់ក្បាលឈឺធ្ងន់។"
         )
@@ -431,7 +483,7 @@ def analyze_with_ai(payload: dict, images: list, key: str, mode: str) -> str:
             temperature=0.1,
         ),
     )
-    return response.text
+    return response.text or ""
 
 
 # ==========================================
@@ -539,13 +591,20 @@ with st.container():
         btn_text = "🔬 ចាប់ផ្តើមវិនិច្ឆ័យជំងឺ និងរៀបចំឈុតផ្សំថ្នាំដំណាំ"
         mode_flag = "plant"
 
+
 # រូបភាព
 st.write("---")
-st.subheader("📸 ២. បញ្ចូលរូបភាព (រូបសត្វ/ដំណាំ លាមក ឬរូបវះពិនិត្យសរីរាង្គ)")
-tab1, tab2 = st.tabs(["📷 ថតរូបផ្ទាល់ពីកាមេរ៉ា", "📁 ជ្រើសរើសពីរូបថតដែលមានស្រាប់"])
+st.subheader(
+    "📸 ២. បញ្ចូលរូបភាព (រូបសត្វ/ដំណាំ លាមក ឬរូបវះពិនិត្យសរីរាង្គ)"
+)
+tab1, tab2 = st.tabs(
+    ["📷 ថតរូបផ្ទាល់ពីកាមេរ៉ា", "📁 ជ្រើសរើសពីរូបថតដែលមានស្រាប់"]
+)
 
 with tab1:
-    camera_photo = st.camera_input("ថតរូបភាពឱ្យច្បាស់នៅកន្លែងមានពន្លឺគ្រប់គ្រាន់៖")
+    camera_photo = st.camera_input(
+        "ថតរូបភាពឱ្យច្បាស់នៅកន្លែងមានពន្លឺគ្រប់គ្រាន់៖"
+    )
 with tab2:
     uploaded_files = st.file_uploader(
         "ជ្រើសរើសរូបភាព (អាចដាក់ច្រើនសន្លឹក ដូចជារូបខាងក្រៅ + រូបលាមក + រូបវះពិនិត្យ)៖",
@@ -562,7 +621,9 @@ if uploaded_files:
 optimized_images = []
 if all_photos:
     st.success(f"ទទួលបានរូបភាពចំនួន {len(all_photos)} សន្លឹក")
-    with st.expander("ចុចទីនេះដើម្បីមើលរូបភាពដែលបានបញ្ចូល", expanded=False):
+    with st.expander(
+        "ចុចទីនេះដើម្បីមើលរូបភាពដែលបានបញ្ចូល", expanded=False
+    ):
         cols = st.columns(3)
         for idx, file in enumerate(all_photos):
             compressed_img = compress_image(file)
@@ -570,22 +631,42 @@ if all_photos:
             with cols[idx % 3]:
                 st.image(compressed_img, use_container_width=True)
 
+
 # ==========================================
 # ៨. ប៊ូតុងបញ្ជា និង ការបង្ហាញលទ្ធផល
 # ==========================================
 st.write("")
 if st.button(btn_text, type="primary", use_container_width=True):
     if not api_key:
-        st.error("⚠ សូមបញ្ចូល API Key នៅក្នុងផ្ទាំងកំណត់ (Sidebar) ឬកំណត់ក្នុង Secrets!")
+        st.error(
+            "⚠ សូមបញ្ចូល API Key នៅក្នុងផ្ទាំងកំណត់ (Sidebar) ឬកំណត់ក្នុង Secrets!"
+        )
     elif not input_type.strip():
-        st.warning(f"⚠ សូមវាយបញ្ចូលឈ្មោះ{'សត្វ' if mode_flag == 'animal' else 'ដំណាំ'}ជាមុនសិន!")
-    elif not symptoms_input.strip() and not all_photos and not payload.get("necropsy", "").strip():
-        st.warning("⚠ សូមរៀបរាប់ពីរោគសញ្ញា ឬបញ្ចូលរូបភាពយ៉ាងហោចណាស់មួយ!")
+        st.warning(
+            f"⚠ សូមវាយបញ្ចូលឈ្មោះ{'សត្វ' if mode_flag == 'animal' else 'ដំណាំ'}ជាមុនសិន!"
+        )
+    elif (
+        not symptoms_input.strip()
+        and not all_photos
+        and not payload.get("necropsy", "").strip()
+    ):
+        st.warning(
+            "⚠ សូមរៀបរាប់ពីរោគសញ្ញា ឬបញ្ចូលរូបភាពយ៉ាងហោចណាស់មួយ!"
+        )
     else:
-        with st.spinner("⏳ ប្រព័ន្ធ AI កំពុងផ្ទៀងផ្ទាត់ជំងឺតាមប្រភេទសត្វ និងរៀបចំឈុតផ្សំថ្នាំ..."):
+        with st.spinner(
+            "⏳ ប្រព័ន្ធ AI កំពុងផ្ទៀងផ្ទាត់ជំងឺតាមប្រភេទសត្វ និងរៀបចំឈុតផ្សំថ្នាំ..."
+        ):
             try:
-                result = analyze_with_ai(payload, optimized_images, api_key, mode_flag)
-                save_history(input_type.strip(), symptoms_input or payload.get("necropsy", ""), result, mode_flag)
+                result = analyze_with_ai(
+                    payload, optimized_images, api_key, mode_flag
+                )
+                save_history(
+                    input_type.strip(),
+                    symptoms_input or payload.get("necropsy", ""),
+                    result,
+                    mode_flag,
+                )
                 st.session_state["last_result"] = result
                 st.session_state["last_meta"] = {
                     "type": input_type.strip(),
@@ -595,11 +676,18 @@ if st.button(btn_text, type="primary", use_container_width=True):
             except Exception as e:
                 error_msg = str(e).lower()
                 if "quota" in error_msg or "429" in error_msg:
-                    st.error("❌ គណនី API របស់អ្នកបានប្រើប្រាស់អស់កូតាហើយ។")
-                elif "api key" in error_msg or "401" in error_msg or "403" in error_msg:
+                    st.error(
+                        "❌ គណនី API របស់អ្នកបានប្រើប្រាស់អស់កូតាហើយ។"
+                    )
+                elif (
+                    "api key" in error_msg
+                    or "401" in error_msg
+                    or "403" in error_msg
+                ):
                     st.error("❌ API Key របស់អ្នកមិនត្រឹមត្រូវទេ។")
                 else:
                     st.error(f"❌ មានបញ្ហាមិនប្រក្រតី៖ {e}")
+
 
 # បង្ហាញលទ្ធផលពី Session State
 if st.session_state["last_result"]:
@@ -615,7 +703,9 @@ if st.session_state["last_result"]:
     st.write("---")
     st.subheader("📋 ៣. ចម្លង និង នាំចេញឯកសារ")
 
-    st.info("ចុចលើសញ្ញា 📋 នៅជ្រុងស្តាំខាងលើនៃប្រអប់ខាងក្រោម ដើម្បី Copy យកទៅផ្ញើក្នុង Telegram ឬ Facebook។")
+    st.info(
+        "ចុចលើសញ្ញា 📋 នៅជ្រុងស្តាំខាងលើនៃប្រអប់ខាងក្រោម ដើម្បី Copy យកទៅផ្ញើក្នុង Telegram ឬ Facebook។"
+    )
     st.code(result, language="markdown")
 
     c_dl, c_clr = st.columns(2)
