@@ -1,0 +1,15 @@
+name: Keep Daem Vet AI Awake
+
+on:
+  schedule:
+    - cron: '*/15 * * * *' # ដំណើរការរៀងរាល់ ១៥ នាទីម្តង
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake up Daem Vet AI with Headless Browser
+        run: |
+          google-chrome --headless --no-sandbox --disable-gpu --dump-dom --timeout=30000 https://daem-vet-ai.streamlit.app/ > /dev/null 2>&1 || true
+          echo "Daem Vet AI is awake!"
